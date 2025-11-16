@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Episcopal Vestry BINGO</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom colors based on the Episcopal Church Crest - slightly richer/modernized */
+        :root {
+            --color-episcopal-red: #B0272F; /* Richer Red */
+            --color-episcopal-blue: #294E69; /* Deeper Blue */
+            --color-background-light: #F8F9FA; /* Off-white */
+            --color-cell-border: #E0E0E0;
+        }
+
+        /* Configure Tailwind to use custom colors */
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'episcopal-red': 'var(--color-episcopal-red)',
+                        'episcopal-blue': 'var(--color-episcopal-blue)',
+                        'bingo-background': 'var(--color-background-light)',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--color-background-light);
+            /* Prevent visual artifacts when tapping/scrolling on mobile */
+            -webkit-tap-highlight-color: transparent; 
+        }
+
+        /* BINGO Grid Styling */
+        #bingo-grid {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            grid-template-rows: repeat(5, minmax(0, 1fr));
+            aspect-ratio: 1 / 1; 
+            max-width: 95vw;
+            margin: auto;
+        }
+
+        .bingo-cell {
+            /* FIX: Removed flexbox for centering to allow proper text wrapping */
+            text-align: center;
+            height: 100%; /* Ensure content takes up full height for vertical centering */
+
+            box-sizing: border-box; 
+            padding: 8px; 
+            font-size: 0.65rem; 
+            font-weight: 500;
+            cursor: pointer;
+            line-height: 1.3; 
+
+            /* Modernized Aesthetics */
+            border-radius: 8px; /* More rounded corners */
+            background-color: white;
+            border: 1px solid var(--color-cell-border);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05); /* Soft shadow for lift */
+            transition: background-color 0.2s, transform 0.1s, box-shadow 0.2s;
+            
+            /* Vertical alignment of text content */
+            display: grid;
+            align-content: center;
+        }
+
+        /* Hover effect (mostly for desktop, but good practice) */
+        .bingo-cell:hover:not(.marked):not(.free-space) {
+            background-color: #F0F0F0;
+        }
+
+        /* Marking a cell */
+        .bingo-cell.marked {
+            background-color: var(--color-episcopal-red);
+            color: white;
+            font-weight: 700;
+            border-color: var(--color-episcopal-red);
+            transform: scale(0.98);
+            box-shadow: 0 0 10px rgba(176, 39, 47, 0.5); /* Glowing effect when marked */
+        }
+
+        /* Style for the FREE SPACE */
+        .bingo-cell.free-space {
+            background-color: var(--color-episcopal-blue) !important;
+            color: white !important;
+            font-weight: 800;
+            font-size: 0.9rem; 
+            border-color: var(--color-episcopal-blue);
+            box-shadow: 0 0 10px rgba(41, 78, 105, 0.5); /* Glowing effect */
+        }
+
+        /* Styling the BINGO grid container border */
+        #bingo-grid-wrapper {
+            border: none;
+            padding: 4px;
+            border-radius: 12px; /* Smoother corner for the whole board */
+            background-color: white;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Styling the control button */
+        #new-game-btn {
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s;
+        }
+        #new-game-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 8px rgba(0, 0, 0, 0.2);
+        }
+    </style>
+</head>
+<body class="p-4 bg-bingo-background min-h-screen">
+
+    <div class="max-w-xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-6">
+            <h1 class="text-3xl font-bold text-episcopal-blue">Vestry Meeting BINGO</h1>
+            <p class="text-base text-gray-500 mt-2">Tap the squares as they happen! Tap "New Game" to start over.</p>
+        </header>
+
+        <!-- BINGO Letters Header -->
+        <div class="grid grid-cols-5 gap-1 mx-1 mb-1">
+            <div class="text-center font-extrabold text-2xl text-episcopal-red">B</div>
+            <div class="text-center font-extrabold text-2xl text-gray-700">I</div>
+            <div class="text-center font-extrabold text-2xl text-episcopal-blue">N</div>
+            <div class="text-center font-extrabold text-2xl text-episcopal-red">G</div>
+            <div class="text-center font-extrabold text-2xl text-gray-700">O</div>
+        </div>
+
+        <!-- BINGO Grid Container Wrapper -->
+        <div id="bingo-grid-wrapper" class="shadow-xl">
+            <div id="bingo-grid" class="grid gap-1">
+                <!-- Cells will be inserted here by JavaScript -->
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="mt-8 flex justify-center space-x-4">
+            <button id="new-game-btn" class="px-8 py-3 bg-episcopal-red text-white text-lg font-semibold rounded-full hover:bg-red-700 transition duration-150">
+                New Game
+            </button>
+        </div>
+
+        <!-- Win Modal -->
+        <div id="win-modal" class="flex items-center justify-center">
+            <div class="bg-white p-8 rounded-xl shadow-2xl text-center max-w-sm mx-4 transform transition-transform duration-300 scale-100">
+                <h2 class="text-4xl font-extrabold text-episcopal-red mb-3">BINGO!</h2>
+                <p class="text-xl text-episcopal-blue mb-6">You've won! May the Holy Spirit bless your victory.</p>
+                <button id="close-modal-btn" class="px-6 py-2 bg-episcopal-blue text-white font-semibold rounded-full hover:bg-blue-800">
+                    Keep Playing
+                </button>
+            </div>
+        </div>
+
+        <!-- Message Box (for any error/info messages, replacing alert()) -->
+        <div id="message-box" class="fixed bottom-0 left-0 right-0 p-4 bg-gray-800 text-white text-center rounded-t-lg transition-transform duration-300 transform translate-y-full hidden">
+            <!-- Message content -->
+        </div>
+
+    </div>
+
+    <script>
+        // Array of all 25 BINGO items
+        const BINGO_ITEMS = [
+            "\"I remember when...\" historical story",
+            "Discussion about the thermostat or temperature",
+            "Mention of the **Capital Campaign** status",
+            "Someone mispronounces the Rector's name",
+            "**Motion is tabled** for next meeting",
+            "A historical building/grounds story",
+            "\"We've always done it that way\"",
+            "**FREE SPACE** (The Holy Spirit)",
+            "Someone mentions the Bishop",
+            "Confusion over a **financial report** line item",
+            "A question about the **new hymnal**",
+            "A proposal to start a *new* committee",
+            "An awkward/long silence",
+            "Discussion on the *color* of the vestments",
+            "Someone asks \"What's the **quorum**?\"",
+            "Detailed discussion on **Altar Guild flowers**",
+            "\"Let's put a pin in that...\"",
+            "Complaint about the sound system/mic",
+            "An elderly member suggests **sending a card**",
+            "A reminder to silence cell phones",
+            "Debate over the best **coffee brand**",
+            "A reference to a rule from the **Canons**",
+            "**Minutes approved** without reading",
+            "Digression into a personal medical update",
+            "**Pledge card** status update",
+        ];
+
+        const GRID_SIZE = 5;
+        const FREE_SPACE_INDEX = Math.floor(BINGO_ITEMS.length / 2); // 12 for 25 items
+        let boardState = []; // Array of boolean marked states
+        let isGameOver = false;
+
+        const bingoGrid = document.getElementById('bingo-grid');
+        const winModal = document.getElementById('win-modal');
+        const newGameBtn = document.getElementById('new-game-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+
+        // Helper to show a temporary message (replacing alert)
+        function showMessage(message, duration = 3000) {
+            const msgBox = document.getElementById('message-box');
+            msgBox.textContent = message;
+            msgBox.classList.remove('hidden');
+            msgBox.classList.remove('translate-y-full');
+            
+            setTimeout(() => {
+                msgBox.classList.add('translate-y-full');
+                // Hide it fully after transition
+                setTimeout(() => msgBox.classList.add('hidden'), 300); 
+            }, duration);
+        }
+
+        // --- Core Game Logic ---
+
+        /**
+         * Checks if a BINGO (5 in a line) has been achieved.
+         * @returns {boolean} True if a BINGO is found.
+         */
+        function checkForWin() {
+            if (isGameOver) return;
+
+            // Check rows and columns
+            for (let i = 0; i < GRID_SIZE; i++) {
+                let rowCount = 0;
+                let colCount = 0;
+                for (let j = 0; j < GRID_SIZE; j++) {
+                    // Check Row i, Column j
+                    if (boardState[i * GRID_SIZE + j]) {
+                        rowCount++;
+                    }
+                    // Check Column i, Row j
+                    if (boardState[j * GRID_SIZE + i]) {
+                        colCount++;
+                    }
+                }
+                if (rowCount === GRID_SIZE || colCount === GRID_SIZE) {
+                    return true;
+                }
+            }
+
+            // Check diagonals
+            let diag1Count = 0; // Top-Left to Bottom-Right
+            let diag2Count = 0; // Top-Right to Bottom-Left
+            for (let i = 0; i < GRID_SIZE; i++) {
+                if (boardState[i * GRID_SIZE + i]) {
+                    diag1Count++;
+                }
+                if (boardState[i * GRID_SIZE + (GRID_SIZE - 1 - i)]) {
+                    diag2Count++;
+                }
+            }
+
+            if (diag1Count === GRID_SIZE || diag2Count === GRID_SIZE) {
+                return true;
+            }
+
+            return false;
+        }
+
+        /**
+         * Handles the click on a BINGO cell.
+         * @param {number} index - The index of the cell in the boardState array.
+         */
+        function handleCellClick(index) {
+            if (isGameOver) {
+                showMessage("Game Over! Click 'New Game' to restart.");
+                return;
+            }
+
+            const cell = bingoGrid.children[index];
+            
+            // Do nothing if it's the free space and already marked (it always is)
+            if (index === FREE_SPACE_INDEX && boardState[index]) {
+                return;
+            }
+
+            // Toggle marked state
+            boardState[index] = !boardState[index];
+            cell.classList.toggle('marked', boardState[index]);
+
+            // Check for a win
+            if (checkForWin()) {
+                isGameOver = true;
+                winModal.style.display = 'flex';
+            }
+        }
+
+        /**
+         * Shuffles the BINGO items (excluding the free space).
+         * @param {Array<string>} array The array of items.
+         * @returns {Array<string>} The shuffled array.
+         */
+        function shuffle(array) {
+            const itemsToShuffle = [...array.slice(0, FREE_SPACE_INDEX), ...array.slice(FREE_SPACE_INDEX + 1)];
+            let currentIndex = itemsToShuffle.length;
+            let temporaryValue, randomIndex;
+
+            // While there remain elements to shuffle...
+            while (0 !== currentIndex) {
+                // Pick a remaining element...
+                randomIndex = Math.floor(Math.random() * currentIndex);
+                currentIndex -= 1;
+
+                // And swap it with the current element.
+                temporaryValue = itemsToShuffle[currentIndex];
+                itemsToShuffle[currentIndex] = itemsToShuffle[randomIndex];
+                itemsToShuffle[randomIndex] = temporaryValue;
+            }
+
+            // Insert the free space item back in the center
+            itemsToShuffle.splice(FREE_SPACE_INDEX, 0, array[FREE_SPACE_INDEX]);
+            return itemsToShuffle;
+        }
+
+        /**
+         * Initializes and renders the BINGO board.
+         */
+        function initializeBoard() {
+            isGameOver = false;
+            bingoGrid.innerHTML = '';
+            boardState = new Array(BINGO_ITEMS.length).fill(false);
+
+            const shuffledItems = shuffle(BINGO_ITEMS);
+
+            for (let i = 0; i < shuffledItems.length; i++) {
+                const item = shuffledItems[i];
+                const cell = document.createElement('div');
+                cell.className = 'bingo-cell';
+                cell.dataset.index = i;
+                cell.innerHTML = item.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>'); // Bold formatting
+                
+                cell.addEventListener('click', () => handleCellClick(i));
+
+                if (i === FREE_SPACE_INDEX) {
+                    cell.classList.add('free-space', 'marked');
+                    boardState[i] = true; // Free space is automatically marked
+                }
+
+                bingoGrid.appendChild(cell);
+            }
+        }
+
+        // --- Event Listeners and Initialization ---
+        
+        // Start a new game on button click
+        newGameBtn.addEventListener('click', () => {
+            initializeBoard();
+            showMessage("New BINGO Board generated! Good luck.", 2500);
+        });
+
+        // Close the modal and allow continued play
+        closeModalBtn.addEventListener('click', () => {
+            winModal.style.display = 'none';
+        });
+
+        // Initialize the game when the window loads
+        window.onload = initializeBoard;
+
+    </script>
+</body>
+</html>
